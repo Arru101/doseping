@@ -21,7 +21,7 @@ if (!process.env.DATABASE_URL) {
 export const env = {
   port: Number(process.env.PORT || 4000),
   nodeEnv: process.env.NODE_ENV || 'development',
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:3000',
+  clientOrigin: (process.env.CLIENT_ORIGIN || 'http://localhost:3000').replace(/\/+$/, ''),
   db: {
     host: dbHost,
     port: Number(dbPort),

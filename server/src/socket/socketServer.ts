@@ -14,7 +14,12 @@ interface AuthedSocket extends Socket {
 export function initSocketServer(httpServer: HttpServer): SocketIOServer {
   const io = new SocketIOServer(httpServer, {
     cors: {
-      origin: [env.clientOrigin, 'http://localhost:3000', 'http://127.0.0.1:3000'],
+      origin: [
+        env.clientOrigin,
+        'https://doseping-one.vercel.app',
+        'http://localhost:3000',
+        'http://127.0.0.1:3000',
+      ],
       methods: ['GET', 'POST'],
       credentials: true,
     },
