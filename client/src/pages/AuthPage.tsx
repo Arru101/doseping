@@ -1,22 +1,82 @@
 import React, { useState } from 'react';
 import {
   Activity,
+  ArrowLeft,
   ArrowRight,
   KeyRound,
   Lock,
   Mail,
   Navigation,
   ShieldCheck,
+  Sparkles,
   Store,
   User,
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { UserRole } from '../types';
+
+const ROLE_META: Record<
+  UserRole,
+  {
+    title: string;
+    subtitle: string;
+    description: string;
+    demoEmail: string;
+    demoPass: string;
+    accentBorder: string;
+    accentBg: string;
+    accentText: string;
+    glow: string;
+    icon: React.ComponentType<{ className?: string }>;
+    allowRegister: boolean;
+  }
+> = {
+  USER: {
+    title: 'Patient',
+    subtitle: 'Find medicines nearby',
+    description: 'Broadcast live searches to verified pharmacies within 3 km and get turn-by-turn Maps directions.',
+    demoEmail: 'user@doseping.in',
+    demoPass: 'User@123',
+    accentBorder: 'hover:border-sky-400/60 border-sky-500/30',
+    accentBg: 'bg-sky-500/10',
+    accentText: 'text-sky-300',
+    glow: 'hover:shadow-[0_0_32px_-8px_rgba(56,189,248,0.35)]',
+    icon: User,
+    allowRegister: true,
+  },
+  PHARMACIST: {
+    title: 'Pharmacist',
+    subtitle: 'Respond to live requests',
+    description: 'No static inventory needed. Get instant 3 km alerts and tap "Yes, Available" to match patients.',
+    demoEmail: 'apollo@doseping.in',
+    demoPass: 'Pharma@123',
+    accentBorder: 'hover:border-amber-400/60 border-amber-500/30',
+    accentBg: 'bg-amber-500/10',
+    accentText: 'text-amber-300',
+    glow: 'hover:shadow-[0_0_32px_-8px_rgba(251,191,36,0.35)]',
+    icon: Store,
+    allowRegister: true,
+  },
+  ADMIN: {
+    title: 'Admin',
+    subtitle: 'Full-control command center',
+    description: 'Review verification documents, monitor live broadcasts, manage Rx policies & audit logs.',
+    demoEmail: 'admin@doseping.in',
+    demoPass: 'Admin@123',
+    accentBorder: 'hover:border-emerald-400/60 border-emerald-500/30',
+    accentBg: 'bg-emerald-500/10',
+    accentText: 'text-emerald-300',
+    glow: 'hover:shadow-[0_0_32px_-8px_rgba(16,185,129,0.35)]',
+    icon: ShieldCheck,
+    allowRegister: false,
+  },
+};
 
 export const AuthPage: React.FC = () => {
   const { login, register } = useAuth();
+  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [role, setRole] = useState<'USER' | 'PHARMACIST'>('USER');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -26,18 +86,35 @@ export const AuthPage: React.FC = () => {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const pickRole = (role: UserRole) => {
+    setSelectedRole(role);
+    setMode('login');
+    setMfaRequired(false);
+    setError('');
+    setEmail('');
+    setPassword('');
+    setTotpCode('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedRole) return;
     setError('');
     setBusy(true);
     try {
-      if (mode === 'login') {
+      if (mode === 'login' || selectedRole === 'ADMIN') {
         const res = await login(email, password, mfaRequired ? totpCode : undefined);
         if (res.mfaRequired) {
           setMfaRequired(true);
         }
       } else {
-        await register({ email, password, fullName, phone, role });
+        await register({
+          email,
+          password,
+          fullName,
+          phone,
+          role: selectedRole === 'PHARMACIST' ? 'PHARMACIST' : 'USER',
+        });
       }
     } catch (err) {
       setError((err as Error).message);
@@ -46,134 +123,126 @@ export const AuthPage: React.FC = () => {
     }
   };
 
-  const quickFill = (e: string, p: string) => {
-    setMode('login');
-    setMfaRequired(false);
-    setEmail(e);
-    setPassword(p);
-    setError('');
-  };
-
-  return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-8 sm:py-12 relative overflow-hidden">
-      <div className="relative z-10 grid w-full max-w-6xl gap-8 lg:gap-12 lg:grid-cols-12 items-center">
-        {/* Left Hero Column */}
-        <div className="lg:col-span-7 space-y-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 shadow-glow">
-              <Activity className="h-6 w-6" strokeWidth={2.75} />
-            </div>
-            <span className="text-2xl font-extrabold tracking-tight text-white">
-              Dose<span className="text-emerald-400">Ping</span>
-            </span>
-            <span className="ml-auto sm:ml-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300 uppercase tracking-wider">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Live 3 km Network
-            </span>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.12]">
-            Find verified medicines nearby in{' '}
-            <span className="bg-gradient-to-r from-emerald-300 via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-              real time.
-            </span>
-          </h1>
-
-          <p className="text-slate-300/90 text-sm sm:text-base max-w-xl leading-relaxed">
-            Zero stale catalogs. DosePing broadcasts live WebSocket availability checks to verified pharmacies within a 3 km Haversine radius — complete with Schedule H/H1/X prescription guardrails and exact turn-by-turn directions.
-          </p>
-
-          {/* Feature Highlights */}
-          <div className="grid gap-3 sm:grid-cols-3 pt-1">
-            <div className="rounded-2xl border border-slate-800/90 bg-slate-900/60 p-3.5 space-y-1.5">
-              <div className="icon-chip !h-8 !w-8 border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
-                <Zap className="h-4 w-4" />
+  // STEP 1: Role / Category Selector Gate
+  if (!selectedRole) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center px-4 py-10 sm:py-14">
+        <div className="w-full max-w-5xl space-y-10">
+          {/* Brand Header */}
+          <div className="text-center space-y-4">
+            <div className="inline-flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 shadow-glow">
+                <Activity className="h-6 w-6" strokeWidth={2.75} />
               </div>
-              <div className="text-xs font-bold text-white">Instant Fan-Out</div>
-              <div className="text-[11px] text-slate-400 leading-snug">Sub-second WebSocket pings with spatial grid indexing.</div>
-            </div>
-            <div className="rounded-2xl border border-slate-800/90 bg-slate-900/60 p-3.5 space-y-1.5">
-              <div className="icon-chip !h-8 !w-8 border-sky-500/30 bg-sky-500/10 text-sky-300">
-                <Navigation className="h-4 w-4" />
-              </div>
-              <div className="text-xs font-bold text-white">Exact Directions</div>
-              <div className="text-[11px] text-slate-400 leading-snug">High-accuracy GPS with drive &amp; walk Maps routes.</div>
-            </div>
-            <div className="rounded-2xl border border-slate-800/90 bg-slate-900/60 p-3.5 space-y-1.5">
-              <div className="icon-chip !h-8 !w-8 border-amber-500/30 bg-amber-500/10 text-amber-300">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <div className="text-xs font-bold text-white">Verified &amp; Safe</div>
-              <div className="text-[11px] text-slate-400 leading-snug">Rx classification, EXIF stripping &amp; masked IDs.</div>
-            </div>
-          </div>
-
-          {/* Demo Quick-Fill Bar */}
-          <div className="card p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Quick Demo Access
+              <span className="text-3xl font-extrabold tracking-tight text-white">
+                Dose<span className="text-emerald-400">Ping</span>
               </span>
-              <span className="text-[10px] font-mono text-slate-500">Click to autofill</span>
             </div>
-            <div className="grid gap-2 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={() => quickFill('user@doseping.in', 'User@123')}
-                className="group flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/70 hover:border-sky-400/50 hover:bg-sky-500/5 p-2.5 text-left transition"
-              >
-                <div className="icon-chip !h-8 !w-8 text-sky-300 group-hover:border-sky-400/40">
-                  <User className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-white">Patient</div>
-                  <div className="text-[10px] font-mono text-slate-400 truncate">user@doseping.in</div>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => quickFill('apollo@doseping.in', 'Pharma@123')}
-                className="group flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/70 hover:border-amber-400/50 hover:bg-amber-500/5 p-2.5 text-left transition"
-              >
-                <div className="icon-chip !h-8 !w-8 text-amber-300 group-hover:border-amber-400/40">
-                  <Store className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-white">Pharmacy</div>
-                  <div className="text-[10px] font-mono text-slate-400 truncate">apollo@doseping.in</div>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => quickFill('admin@doseping.in', 'Admin@123')}
-                className="group flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/70 hover:border-emerald-400/50 hover:bg-emerald-500/5 p-2.5 text-left transition"
-              >
-                <div className="icon-chip !h-8 !w-8 text-emerald-300 group-hover:border-emerald-400/40">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-white">Admin</div>
-                  <div className="text-[10px] font-mono text-slate-400 truncate">admin@doseping.in</div>
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
 
-        {/* Right Auth Form Column */}
-        <div className="lg:col-span-5">
-          <div className="card p-6 sm:p-8 space-y-6">
-            <div>
-              <h2 className="text-xl font-extrabold text-white tracking-tight">
-                {mode === 'login' ? 'Welcome back' : 'Create your account'}
-              </h2>
-              <p className="text-xs text-slate-400 mt-1">
-                {mode === 'login'
-                  ? 'Sign in to access your real-time DosePing workspace.'
-                  : 'Join as a patient or onboard your verified pharmacy.'}
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Real-Time 3 km Medicine Broadcast
+              </div>
+              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white">
+                How would you like to continue?
+              </h1>
+              <p className="text-sm sm:text-base text-slate-400 max-w-xl mx-auto">
+                Select your role below to open your tailored DosePing portal.
               </p>
             </div>
+          </div>
 
+          {/* 3 Category Cards */}
+          <div className="grid gap-4 sm:gap-5 md:grid-cols-3">
+            {(['USER', 'PHARMACIST', 'ADMIN'] as UserRole[]).map((role) => {
+              const meta = ROLE_META[role];
+              const Icon = meta.icon;
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => pickRole(role)}
+                  className={`group card p-6 text-left flex flex-col justify-between gap-6 border transition-all duration-200 hover:-translate-y-1 ${meta.accentBorder} ${meta.glow}`}
+                >
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border ${meta.accentBorder} ${meta.accentBg} ${meta.accentText}`}>
+                        <Icon className="h-6 w-6" />
+                      </div>
+                      <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${meta.accentBg} ${meta.accentText} border-current/25`}>
+                        {role === 'USER' ? 'Patient' : role}
+                      </span>
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-extrabold text-white tracking-tight">{meta.title}</h2>
+                      <p className={`text-xs font-semibold mt-0.5 ${meta.accentText}`}>{meta.subtitle}</p>
+                    </div>
+                    <p className="text-xs text-slate-400 leading-relaxed">{meta.description}</p>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-slate-800/80 pt-4 text-xs font-bold text-white">
+                    <span>Continue as {meta.title}</span>
+                    <ArrowRight className={`h-4 w-4 transition-transform group-hover:translate-x-1 ${meta.accentText}`} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Trust Bar */}
+          <div className="flex flex-wrap items-center justify-center gap-6 text-[11px] font-medium text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <Zap className="h-3.5 w-3.5 text-emerald-400" /> Instant WebSocket Fan-Out
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Navigation className="h-3.5 w-3.5 text-sky-400" /> High-Accuracy GPS Directions
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-amber-400" /> Schedule H / H1 / X Guardrails
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // STEP 2: Role-Tailored Sign In / Register Form
+  const meta = ROLE_META[selectedRole];
+  const RoleIcon = meta.icon;
+
+  return (
+    <div className="min-h-screen flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md space-y-4">
+        <button
+          type="button"
+          onClick={() => setSelectedRole(null)}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white transition"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Choose a different role
+        </button>
+
+        <div className="card p-6 sm:p-8 space-y-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${meta.accentBorder} ${meta.accentBg} ${meta.accentText}`}>
+                <RoleIcon className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-xl font-extrabold text-white tracking-tight">
+                  {meta.title} Portal
+                </h2>
+                <p className="text-xs text-slate-400">
+                  {selectedRole === 'ADMIN'
+                    ? 'Protected by RBAC & TOTP MFA'
+                    : meta.subtitle}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {meta.allowRegister && (
             <div className="flex rounded-xl bg-slate-950/90 p-1 border border-slate-800">
               <button
                 type="button"
@@ -183,9 +252,7 @@ export const AuthPage: React.FC = () => {
                   setError('');
                 }}
                 className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
-                  mode === 'login'
-                    ? 'bg-slate-800 text-white shadow'
-                    : 'text-slate-400 hover:text-white'
+                  mode === 'login' ? 'bg-slate-800 text-white shadow' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 Sign In
@@ -198,127 +265,119 @@ export const AuthPage: React.FC = () => {
                   setError('');
                 }}
                 className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
-                  mode === 'register'
-                    ? 'bg-slate-800 text-white shadow'
-                    : 'text-slate-400 hover:text-white'
+                  mode === 'register' ? 'bg-slate-800 text-white shadow' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 Create Account
               </button>
             </div>
+          )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === 'register' && (
-                <>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setRole('USER')}
-                      className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 text-xs font-bold transition ${
-                        role === 'USER'
-                          ? 'border-emerald-400/70 bg-emerald-500/12 text-emerald-300'
-                          : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      <User className="h-4 w-4" /> Patient
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRole('PHARMACIST')}
-                      className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 text-xs font-bold transition ${
-                        role === 'PHARMACIST'
-                          ? 'border-amber-400/70 bg-amber-500/12 text-amber-300'
-                          : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      <Store className="h-4 w-4" /> Pharmacy
-                    </button>
-                  </div>
+          {/* One-click Demo Autofill */}
+          <button
+            type="button"
+            onClick={() => {
+              setMode('login');
+              setMfaRequired(false);
+              setEmail(meta.demoEmail);
+              setPassword(meta.demoPass);
+              setError('');
+            }}
+            className={`w-full flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs transition ${meta.accentBorder} ${meta.accentBg}`}
+          >
+            <span className={`inline-flex items-center gap-1.5 font-semibold ${meta.accentText}`}>
+              <Sparkles className="h-3.5 w-3.5" />
+              Fill Demo {meta.title} Account
+            </span>
+            <span className="font-mono text-[10px] text-slate-300 truncate">{meta.demoEmail}</span>
+          </button>
 
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-300">Full Name</label>
-                    <input
-                      className="w-full"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Aarav Sharma"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-300">Phone (optional)</label>
-                    <input
-                      className="w-full font-mono"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 98000 00000"
-                    />
-                  </div>
-                </>
-              )}
-
-              <div>
-                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-                  <Mail className="h-3.5 w-3.5 text-slate-400" /> Email Address
-                </label>
-                <input
-                  type="email"
-                  className="w-full"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-                  <Lock className="h-3.5 w-3.5 text-slate-400" /> Password
-                </label>
-                <input
-                  type="password"
-                  className="w-full"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                />
-              </div>
-
-              {mfaRequired && (
-                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 space-y-2">
-                  <label className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
-                    <KeyRound className="h-3.5 w-3.5" /> 6-Digit Authenticator Code
-                  </label>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {mode === 'register' && meta.allowRegister && (
+              <>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-300">Full Name</label>
                   <input
-                    className="w-full font-mono tracking-[0.35em] text-center text-base"
-                    value={totpCode}
-                    onChange={(e) => setTotpCode(e.target.value)}
-                    placeholder="000000"
-                    maxLength={6}
+                    className="w-full"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g. Aarav Sharma"
                     required
                   />
                 </div>
-              )}
-
-              {error && (
-                <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-200">
-                  {error}
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-300">Phone (optional)</label>
+                  <input
+                    className="w-full font-mono"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+91 98000 00000"
+                  />
                 </div>
-              )}
+              </>
+            )}
 
-              <button type="submit" disabled={busy} className="btn-primary w-full py-3">
-                {busy
-                  ? 'Authenticating...'
-                  : mfaRequired
-                    ? 'Verify MFA & Sign In'
-                    : mode === 'login'
-                      ? 'Sign In to DosePing'
-                      : 'Create Account'}
-                {!busy && <ArrowRight className="h-4 w-4" />}
-              </button>
-            </form>
-          </div>
+            <div>
+              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+                <Mail className="h-3.5 w-3.5 text-slate-400" /> Email Address
+              </label>
+              <input
+                type="email"
+                className="w-full"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={meta.demoEmail}
+                required
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+                <Lock className="h-3.5 w-3.5 text-slate-400" /> Password
+              </label>
+              <input
+                type="password"
+                className="w-full"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+              />
+            </div>
+
+            {mfaRequired && (
+              <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 space-y-2">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+                  <KeyRound className="h-3.5 w-3.5" /> 6-Digit Authenticator Code
+                </label>
+                <input
+                  className="w-full font-mono tracking-[0.35em] text-center text-base"
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  placeholder="000000"
+                  maxLength={6}
+                  required
+                />
+              </div>
+            )}
+
+            {error && (
+              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-200">
+                {error}
+              </div>
+            )}
+
+            <button type="submit" disabled={busy} className="btn-primary w-full py-3">
+              {busy
+                ? 'Authenticating...'
+                : mfaRequired
+                  ? 'Verify MFA & Sign In'
+                  : mode === 'login'
+                    ? `Sign In as ${meta.title}`
+                    : `Create ${meta.title} Account`}
+              {!busy && <ArrowRight className="h-4 w-4" />}
+            </button>
+          </form>
         </div>
       </div>
     </div>
