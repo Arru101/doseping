@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BellRing,
   CheckCircle2,
   Clock,
   FileCheck2,
@@ -10,12 +11,16 @@ import {
   Sparkles,
   Store,
   Upload,
+  Volume2,
+  VolumeX,
+  X,
   XCircle,
 } from 'lucide-react';
 import { apiRequest } from '../api';
 import { getSocket } from '../socket';
 import { formatDistance } from '../hooks/useGeolocation';
 import { useSmartClock } from '../hooks/useSmartClock';
+import { playNewRequestChime, unlockAudio } from '../utils/sound';
 import { PharmacyProfile, ToastMessage } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { ToastStack } from '../components/ToastStack';
@@ -45,8 +50,10 @@ export const PharmacistPortal: React.FC = () => {
   const [pickupWindow, setPickupWindow] = useState('Ready in 15 mins');
   const [rxVerifyNote, setRxVerifyNote] = useState('');
   const [lightbox, setLightbox] = useState<{ url: string; title: string } | null>(null);
+  const [popupPing, setPopupPing] = useState<IncomingPing | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const nowMs = useSmartClock(incoming.length > 0, 1000);
+  const nowMs = useSmartClock(incoming.length > 0 || popupPing !== null, 1000);
 
   // Onboarding form
   const [form, setForm] = useState({
@@ -110,6 +117,10 @@ export const PharmacistPortal: React.FC = () => {
     const onNew = (ping: IncomingPing) => {
       socket.emit('broadcast:subscribe', ping.id);
       setIncoming((prev) => [ping, ...prev.filter((x) => x.id !== ping.id)]);
+      setPopupPing(ping);
+      if (soundEnabled) {
+        playNewRequestChime();
+      }
       pushToast({
         title: `Live Ping: ${ping.medicineQuery}`,
         body: `${formatDistance(ping.distanceKm)} away • Respond before TTL expires!`,
@@ -120,6 +131,7 @@ export const PharmacistPortal: React.FC = () => {
     const onExpired = ({ broadcastId }: { broadcastId: string }) => {
       setIncoming((prev) => prev.filter((x) => x.id !== broadcastId));
       setSelectedPing((cur) => (cur?.id === broadcastId ? null : cur));
+      setPopupPing((cur) => (cur?.id === broadcastId ? null : cur));
     };
 
     const onVerifyChanged = () => {
@@ -139,7 +151,7 @@ export const PharmacistPortal: React.FC = () => {
       socket.off('broadcast:expired', onExpired);
       socket.off('pharmacy:verification_changed', onVerifyChanged);
     };
-  }, [profile?.id, loadData, pushToast]);
+  }, [profile?.id, loadData, pushToast, soundEnabled]);
 
   const handleOnboard = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -234,6 +246,77 @@ export const PharmacistPortal: React.FC = () => {
       <ToastStack toasts={toasts} onDismiss={(id) => setToasts((p) => p.filter((x) => x.id !== id))} />
       <ImageLightbox url={lightbox?.url || null} title={lightbox?.title} onClose={() => setLightbox(null)} />
 
+      {/* Live New Medicine Request Popup Modal */}
+      {popupPing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-emerald-400/60 bg-slate-900 p-5 shadow-2xl shadow-emerald-500/20 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 animate-pulse">
+                  <BellRing className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">
+                    New Medicine Request
+                  </div>
+                  <h3 className="text-xl font-extrabold text-white leading-tight">
+                    {popupPing.medicineQuery}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPopupPing(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white transition"
+                aria-label="Close popup"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <StatusBadge value={popupPing.classification} />
+              <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-950 px-2.5 py-0.5 text-[11px] text-slate-200">
+                <MapPin className="h-3 w-3 text-emerald-400" /> {formatDistance(popupPing.distanceKm)} away
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-mono text-amber-200">
+                <Clock className="h-3 w-3" />{' '}
+                {Math.max(0, Math.round((new Date(popupPing.expiresAt).getTime() - nowMs) / 1000))}s left
+              </span>
+            </div>
+
+            {popupPing.imageUrl && (
+              <img
+                src={popupPing.imageUrl}
+                alt={popupPing.medicineQuery}
+                className="h-36 w-full rounded-xl object-cover border border-slate-700 cursor-pointer"
+                onClick={() => setLightbox({ url: popupPing.imageUrl!, title: popupPing.medicineQuery })}
+              />
+            )}
+
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPing(popupPing);
+                  setPopupPing(null);
+                }}
+                className="btn-primary flex-1 !py-2.5"
+              >
+                <CheckCircle2 className="h-4 w-4" /> Yes, Answer Now
+              </button>
+              <button
+                type="button"
+                onClick={() => setPopupPing(null)}
+                className="btn-secondary !py-2.5"
+              >
+                Later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Store Status Banner */}
       {profile && (
         <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -256,17 +339,40 @@ export const PharmacistPortal: React.FC = () => {
             )}
           </div>
           {profile.verificationStatus === 'VERIFIED' && (
-            <button
-              onClick={toggleOnline}
-              className={`rounded-xl border px-4 py-2 text-xs font-bold transition ${
-                profile.isOnline
-                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
-                  : 'border-slate-700 bg-slate-800 text-slate-300'
-              }`}
-            >
-              <Radio className={`inline h-3.5 w-3.5 mr-1.5 ${profile.isOnline ? 'animate-pulse' : ''}`} />
-              {profile.isOnline ? 'LIVE — Receiving Pings' : 'OFFLINE — Paused'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  unlockAudio();
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  if (next) playNewRequestChime();
+                }}
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition inline-flex items-center gap-1.5 ${
+                  soundEnabled
+                    ? 'border-sky-500/40 bg-sky-500/15 text-sky-200'
+                    : 'border-slate-700 bg-slate-800 text-slate-400'
+                }`}
+                title={soundEnabled ? 'Mute alert chime (click to test)' : 'Enable alert chime'}
+              >
+                {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                {soundEnabled ? 'Tone ON' : 'Muted'}
+              </button>
+              <button
+                onClick={() => {
+                  unlockAudio();
+                  void toggleOnline();
+                }}
+                className={`rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                  profile.isOnline
+                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+                    : 'border-slate-700 bg-slate-800 text-slate-300'
+                }`}
+              >
+                <Radio className={`inline h-3.5 w-3.5 mr-1.5 ${profile.isOnline ? 'animate-pulse' : ''}`} />
+                {profile.isOnline ? 'LIVE — Receiving Pings' : 'OFFLINE — Paused'}
+              </button>
+            </div>
           )}
         </div>
       )}
