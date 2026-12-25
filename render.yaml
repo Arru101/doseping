@@ -1,0 +1,28 @@
+# Render Blueprint for DosePing Backend (Express + Socket.IO + Prisma)
+# Import from GitHub in Render -> Blueprints to deploy in 1 click.
+services:
+  - type: web
+    name: doseping-server
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install && npx prisma generate && npm run build
+    startCommand: npx prisma db push --skip-generate && node dist/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DATABASE_URL
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: BLIND_INDEX_KEY
+        generateValue: true
+      - key: CAPTCHA_SECRET
+        generateValue: true

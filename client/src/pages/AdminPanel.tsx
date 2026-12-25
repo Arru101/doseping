@@ -17,7 +17,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { apiRequest } from '../api';
+import { API_ORIGIN, apiRequest } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { getSocket } from '../socket';
 import {
@@ -296,7 +296,7 @@ export const AdminPanel: React.FC = () => {
 
   const exportAuditCsv = async () => {
     const token = localStorage.getItem('doseping_token');
-    const res = await fetch('/api/admin/audit-logs/export.csv', {
+    const res = await fetch(`${API_ORIGIN}/api/admin/audit-logs/export.csv`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     const blob = await res.blob();

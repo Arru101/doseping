@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import { getStoredToken } from './api';
+import { API_ORIGIN, getStoredToken } from './api';
 
 let socket: Socket | null = null;
 
@@ -13,7 +13,7 @@ export function connectSocket(): Socket | null {
     return socket;
   }
 
-  socket = io(window.location.origin, {
+  socket = io(API_ORIGIN || window.location.origin, {
     auth: { token },
     transports: ['websocket', 'polling'],
     reconnection: true,
