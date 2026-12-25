@@ -146,10 +146,17 @@ export const PharmacistPortal: React.FC = () => {
     socket.on('broadcast:new', onNew);
     socket.on('broadcast:expired', onExpired);
     socket.on('pharmacy:verification_changed', onVerifyChanged);
+    const onWake = () => {
+      if (!document.hidden) void loadData();
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('online', onWake);
     return () => {
       socket.off('broadcast:new', onNew);
       socket.off('broadcast:expired', onExpired);
       socket.off('pharmacy:verification_changed', onVerifyChanged);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('online', onWake);
     };
   }, [profile?.id, loadData, pushToast, soundEnabled]);
 

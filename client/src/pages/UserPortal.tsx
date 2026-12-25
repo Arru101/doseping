@@ -160,11 +160,18 @@ export const UserPortal: React.FC = () => {
 
     socket.on('broadcast:response', onResponse);
     socket.on('broadcast:expired', onExpired);
+    const onWake = () => {
+      if (!document.hidden) void loadBroadcasts();
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('online', onWake);
     return () => {
       socket.off('broadcast:response', onResponse);
       socket.off('broadcast:expired', onExpired);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('online', onWake);
     };
-  }, [pushToast]);
+  }, [pushToast, loadBroadcasts]);
 
   const locateMe = () => {
     geo.requestLocation();

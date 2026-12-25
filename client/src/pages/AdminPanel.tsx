@@ -185,9 +185,11 @@ export const AdminPanel: React.FC = () => {
     if (!socket) return;
     const refreshOps = () => {
       if (tab === 'operations') void loadTab('operations');
+      if (tab === 'analytics') void loadTab('analytics');
     };
     const refreshVerify = () => {
       if (tab === 'verifications') void loadTab('verifications');
+      if (tab === 'analytics') void loadTab('analytics');
     };
     socket.on('admin:broadcast_created', refreshOps);
     socket.on('admin:broadcast_matched', refreshOps);
