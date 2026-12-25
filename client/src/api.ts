@@ -30,7 +30,13 @@ export async function apiRequest<T>(
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || `Request failed (${res.status})`) as Error & {
+    const missingBackend =
+      res.status === 405 && !API_ORIGIN && !window.location.hostname.includes('localhost');
+    const err = new Error(
+      missingBackend
+        ? 'Backend server is not connected yet. Deploy server/ on Render and set VITE_API_URL in Vercel.'
+        : data.error || `Request failed (${res.status})`
+    ) as Error & {
       status?: number;
       data?: Record<string, unknown>;
     };
