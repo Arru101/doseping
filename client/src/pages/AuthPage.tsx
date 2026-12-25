@@ -140,89 +140,105 @@ export const AuthPage: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-emerald-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Real-Time 3 km Medicine Broadcast
+                3 km Live
               </div>
               <h1 className="fluid-hero font-extrabold tracking-tight text-white">
-                How would you like to continue?
+                Choose your role
               </h1>
-              <p className="text-sm sm:text-base text-slate-400 max-w-xl mx-auto">
-                Select your role below to open your tailored DosePing portal.
-              </p>
             </div>
           </div>
 
-          {/* 3 Category Cards */}
+          {/* 3 Icon-First Role Cards */}
           <div className="grid gap-4 sm:gap-5 md:grid-cols-3 safe-pb">
-            {(['USER', 'PHARMACIST', 'ADMIN'] as UserRole[]).map((role) => {
+            {(['USER', 'PHARMACIST', 'ADMIN'] as UserRole[]).map((role, i) => {
               const meta = ROLE_META[role];
               const Icon = meta.icon;
               const topBar =
                 role === 'USER'
-                  ? 'from-sky-400/0 via-sky-400/70 to-sky-400/0'
+                  ? 'from-sky-400/0 via-sky-400/80 to-sky-400/0'
                   : role === 'PHARMACIST'
-                    ? 'from-amber-400/0 via-amber-400/70 to-amber-400/0'
-                    : 'from-emerald-400/0 via-emerald-400/70 to-emerald-400/0';
+                    ? 'from-amber-400/0 via-amber-400/80 to-amber-400/0'
+                    : 'from-emerald-400/0 via-emerald-400/80 to-emerald-400/0';
+              const ringColor =
+                role === 'USER'
+                  ? 'border-sky-400/30'
+                  : role === 'PHARMACIST'
+                    ? 'border-amber-400/30'
+                    : 'border-emerald-400/30';
               const highlights =
                 role === 'USER'
-                  ? ['3 km Live Radar', 'Rx Upload', 'Maps ETA']
+                  ? [
+                      { icon: Zap, label: 'Live Ping' },
+                      { icon: Navigation, label: 'Maps' },
+                    ]
                   : role === 'PHARMACIST'
-                    ? ['Zero Catalog', 'Instant Alerts', 'Store Promo']
-                    : ['Doc Queue', 'Policy Trie', 'Audit CSV'];
+                    ? [
+                        { icon: Zap, label: 'Instant' },
+                        { icon: Sparkles, label: 'Promo' },
+                      ]
+                    : [
+                        { icon: ShieldCheck, label: 'Verify' },
+                        { icon: Activity, label: 'Ops' },
+                      ];
               return (
                 <button
                   key={role}
                   type="button"
                   onClick={() => pickRole(role)}
-                  className={`group relative overflow-hidden card p-6 text-left flex flex-col justify-between gap-5 border transition-all duration-200 hover:-translate-y-1 active:scale-[0.99] ${meta.accentBorder} ${meta.glow}`}
+                  className={`group relative overflow-hidden card p-7 text-center flex flex-col items-center gap-5 border transition-all duration-300 hover:-translate-y-1.5 active:scale-[0.98] ${meta.accentBorder} ${meta.glow}`}
                 >
-                  <span className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r opacity-0 group-hover:opacity-100 transition-opacity duration-200 ${topBar}`} />
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border ${meta.accentBorder} ${meta.accentBg} ${meta.accentText}`}>
-                        <Icon className="h-6 w-6" />
-                      </div>
-                      <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${meta.accentBg} ${meta.accentText} border-current/25`}>
-                        {role === 'USER' ? 'Patient' : role}
-                      </span>
-                    </div>
-                    <div>
-                      <h2 className="text-xl font-extrabold text-white tracking-tight">{meta.title}</h2>
-                      <p className={`text-xs font-semibold mt-0.5 ${meta.accentText}`}>{meta.subtitle}</p>
-                    </div>
-                    <p className="text-xs text-slate-400 leading-relaxed">{meta.description}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {highlights.map((chip) => (
-                        <span
-                          key={chip}
-                          className="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-0.5 text-[10px] font-semibold text-slate-300"
-                        >
-                          {chip}
-                        </span>
-                      ))}
+                  <span className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r opacity-0 group-hover:opacity-100 transition-opacity duration-300 ${topBar}`} />
+
+                  {/* Animated Hero Icon */}
+                  <div className="relative flex h-20 w-20 items-center justify-center">
+                    <span className={`absolute inset-0 rounded-3xl border ${ringColor} opacity-40 group-hover:scale-125 group-hover:opacity-0 transition-all duration-500`} />
+                    <div
+                      className={`relative flex h-16 w-16 items-center justify-center rounded-2xl border ${meta.accentBorder} ${meta.accentBg} ${meta.accentText} shadow-lg animate-float transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3`}
+                      style={{ animationDelay: `${i * 0.35}s` }}
+                    >
+                      <Icon className="h-8 w-8" />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-slate-800/80 pt-4 text-xs font-bold text-white">
-                    <span>Continue as {meta.title}</span>
-                    <ArrowRight className={`h-4 w-4 transition-transform group-hover:translate-x-1 ${meta.accentText}`} />
+                  <div className="space-y-1">
+                    <h2 className="text-xl font-extrabold text-white tracking-tight">{meta.title}</h2>
+                    <p className={`text-xs font-semibold ${meta.accentText}`}>{meta.subtitle}</p>
+                  </div>
+
+                  {/* Icon Pills */}
+                  <div className="flex items-center justify-center gap-2">
+                    {highlights.map(({ icon: ChipIcon, label }) => (
+                      <span
+                        key={label}
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-800 bg-slate-950/75 px-2.5 py-1 text-[10px] font-semibold text-slate-300"
+                      >
+                        <ChipIcon className={`h-3 w-3 ${meta.accentText}`} />
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className={`inline-flex items-center gap-1.5 text-xs font-bold ${meta.accentText}`}>
+                    Enter
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
                   </div>
                 </button>
               );
             })}
           </div>
 
-          {/* Trust Bar */}
-          <div className="flex flex-wrap items-center justify-center gap-6 text-[11px] font-medium text-slate-400">
+          {/* Minimal Icon Strip */}
+          <div className="flex flex-wrap items-center justify-center gap-5 text-[11px] font-semibold text-slate-400">
             <span className="inline-flex items-center gap-1.5">
-              <Zap className="h-3.5 w-3.5 text-emerald-400" /> Instant WebSocket Fan-Out
+              <Zap className="h-3.5 w-3.5 text-emerald-400 animate-pulse" /> Real-Time
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Navigation className="h-3.5 w-3.5 text-sky-400" /> High-Accuracy GPS Directions
+              <Navigation className="h-3.5 w-3.5 text-sky-400" /> GPS
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-amber-400" /> Schedule H / H1 / X Guardrails
+              <ShieldCheck className="h-3.5 w-3.5 text-amber-400" /> Verified
             </span>
           </div>
         </div>
