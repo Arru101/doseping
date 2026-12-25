@@ -144,7 +144,7 @@ export const AuthPage: React.FC = () => {
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 Real-Time 3 km Medicine Broadcast
               </div>
-              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white">
+              <h1 className="fluid-hero font-extrabold tracking-tight text-white">
                 How would you like to continue?
               </h1>
               <p className="text-sm sm:text-base text-slate-400 max-w-xl mx-auto">
@@ -154,17 +154,30 @@ export const AuthPage: React.FC = () => {
           </div>
 
           {/* 3 Category Cards */}
-          <div className="grid gap-4 sm:gap-5 md:grid-cols-3">
+          <div className="grid gap-4 sm:gap-5 md:grid-cols-3 safe-pb">
             {(['USER', 'PHARMACIST', 'ADMIN'] as UserRole[]).map((role) => {
               const meta = ROLE_META[role];
               const Icon = meta.icon;
+              const topBar =
+                role === 'USER'
+                  ? 'from-sky-400/0 via-sky-400/70 to-sky-400/0'
+                  : role === 'PHARMACIST'
+                    ? 'from-amber-400/0 via-amber-400/70 to-amber-400/0'
+                    : 'from-emerald-400/0 via-emerald-400/70 to-emerald-400/0';
+              const highlights =
+                role === 'USER'
+                  ? ['3 km Live Radar', 'Rx Upload', 'Maps ETA']
+                  : role === 'PHARMACIST'
+                    ? ['Zero Catalog', 'Instant Alerts', 'Store Promo']
+                    : ['Doc Queue', 'Policy Trie', 'Audit CSV'];
               return (
                 <button
                   key={role}
                   type="button"
                   onClick={() => pickRole(role)}
-                  className={`group card p-6 text-left flex flex-col justify-between gap-6 border transition-all duration-200 hover:-translate-y-1 ${meta.accentBorder} ${meta.glow}`}
+                  className={`group relative overflow-hidden card p-6 text-left flex flex-col justify-between gap-5 border transition-all duration-200 hover:-translate-y-1 active:scale-[0.99] ${meta.accentBorder} ${meta.glow}`}
                 >
+                  <span className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r opacity-0 group-hover:opacity-100 transition-opacity duration-200 ${topBar}`} />
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border ${meta.accentBorder} ${meta.accentBg} ${meta.accentText}`}>
@@ -179,6 +192,16 @@ export const AuthPage: React.FC = () => {
                       <p className={`text-xs font-semibold mt-0.5 ${meta.accentText}`}>{meta.subtitle}</p>
                     </div>
                     <p className="text-xs text-slate-400 leading-relaxed">{meta.description}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {highlights.map((chip) => (
+                        <span
+                          key={chip}
+                          className="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-0.5 text-[10px] font-semibold text-slate-300"
+                        >
+                          {chip}
+                        </span>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-between border-t border-slate-800/80 pt-4 text-xs font-bold text-white">
