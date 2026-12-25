@@ -1,0 +1,331 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  PHARMACIST
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum VerificationStatus {
+  PENDING
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+enum DocType {
+  LIVE_STORE_PHOTO
+  SHOP_LICENSE
+  PHARMACIST_LICENSE
+  MASKED_ID_PROOF
+}
+
+enum DocStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REUPLOAD_REQUIRED
+}
+
+enum MedicineCategory {
+  OTC
+  SCHEDULE_H
+  SCHEDULE_H1
+  SCHEDULE_X
+  CONTROLLED
+  BANNED
+}
+
+enum RuleStrictness {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum BroadcastStatus {
+  OPEN
+  MATCHED
+  EXPIRED
+  CLOSED
+  FLAGGED
+  BLOCKED
+}
+
+enum PrescriptionStatus {
+  PENDING
+  VERIFIED
+  FLAGGED
+  REJECTED
+}
+
+enum SettingValueType {
+  NUMBER
+  BOOLEAN
+  STRING
+  JSON
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Char(36)
+  email        String     @unique @db.VarChar(191)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  fullName     String     @map("full_name") @db.VarChar(120)
+  phone        String?    @db.VarChar(24)
+  role         UserRole   @default(USER)
+  status       UserStatus @default(ACTIVE)
+  mfaEnabled   Boolean    @default(false) @map("mfa_enabled")
+  mfaSecretEnc String?    @map("mfa_secret_enc") @db.Text
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  pharmacy           Pharmacy?             @relation("PharmacyOwner")
+  verifiedPharmacies Pharmacy[]            @relation("PharmacyVerifier")
+  broadcastRequests  BroadcastRequest[]
+  prescriptionUploads PrescriptionUpload[] @relation("RxOwner")
+  reviewedRx         PrescriptionUpload[]  @relation("RxAdmin")
+  reviewedDocs       VerificationDocument[] @relation("DocReviewer")
+  updatedRules       RestrictedMedicineRule[]
+  updatedSettings    SystemSetting[]
+  createdPromotions  Promotion[]
+
+  @@index([role, status], map: "idx_users_role_status")
+  @@index([createdAt], map: "idx_users_created_at")
+  @@map("users")
+}
+
+model Pharmacy {
+  id                  String             @id @default(uuid()) @db.Char(36)
+  ownerUserId         String             @unique @map("owner_user_id") @db.Char(36)
+  name                String             @db.VarChar(160)
+  address             String             @db.VarChar(300)
+  city                String             @db.VarChar(100)
+  pincode             String             @db.VarChar(16)
+  latitude            Decimal            @db.Decimal(10, 7)
+  longitude           Decimal            @db.Decimal(10, 7)
+  geohash6            String             @db.VarChar(12)
+  phone               String             @db.VarChar(24)
+  shopLicenseNo       String             @map("shop_license_no") @db.VarChar(80)
+  pharmacistLicenseNo String             @map("pharmacist_license_no") @db.VarChar(80)
+  maskedIdRef         String             @map("masked_id_ref") @db.VarChar(32)
+  idTokenEnc          String             @map("id_token_enc") @db.Text
+  idBlindIndex        String             @unique @map("id_blind_index") @db.Char(64)
+  verificationStatus  VerificationStatus @default(PENDING) @map("verification_status")
+  rejectionReason     String?            @map("rejection_reason") @db.VarChar(500)
+  reuploadRequested   Boolean            @default(false) @map("reupload_requested")
+  isOnline            Boolean            @default(true) @map("is_online")
+  isFeatured          Boolean            @default(false) @map("is_featured")
+  promoBadge          String?            @map("promo_badge") @db.VarChar(60)
+  avgResponseMs       Int                @default(15000) @map("avg_response_ms") @db.UnsignedInt
+  totalMatches        Int                @default(0) @map("total_matches") @db.UnsignedInt
+  rating              Decimal            @default(4.50) @db.Decimal(3, 2)
+  verifiedAt          DateTime?          @map("verified_at")
+  verifiedBy          String?            @map("verified_by") @db.Char(36)
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
+
+  owner      User                   @relation("PharmacyOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  verifier   User?                  @relation("PharmacyVerifier", fields: [verifiedBy], references: [id], onDelete: SetNull)
+  documents  VerificationDocument[]
+  responses  BroadcastResponse[]
+  promotions Promotion[]
+  verifiedRx PrescriptionUpload[]   @relation("RxPharmacy")
+
+  @@index([verificationStatus, isOnline], map: "idx_pharmacies_status_online")
+  @@index([geohash6, verificationStatus], map: "idx_pharmacies_geohash")
+  @@index([latitude, longitude], map: "idx_pharmacies_lat_lng")
+  @@index([isFeatured, verificationStatus], map: "idx_pharmacies_featured")
+  @@map("pharmacies")
+}
+
+model VerificationDocument {
+  id           String    @id @default(uuid()) @db.Char(36)
+  pharmacyId   String    @map("pharmacy_id") @db.Char(36)
+  docType      DocType   @map("doc_type")
+  storagePath  String    @map("storage_path") @db.VarChar(400)
+  originalName String    @map("original_name") @db.VarChar(200)
+  mimeType     String    @map("mime_type") @db.VarChar(80)
+  sizeBytes    Int       @map("size_bytes") @db.UnsignedInt
+  sha256Hash   String    @map("sha256_hash") @db.Char(64)
+  exifStripped Boolean   @default(true) @map("exif_stripped")
+  status       DocStatus @default(PENDING)
+  reviewNote   String?   @map("review_note") @db.VarChar(400)
+  reviewedBy   String?   @map("reviewed_by") @db.Char(36)
+  uploadedAt   DateTime  @default(now()) @map("uploaded_at")
+  reviewedAt   DateTime? @map("reviewed_at")
+
+  pharmacy Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  reviewer User?    @relation("DocReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+
+  @@index([pharmacyId, docType], map: "idx_vdocs_pharmacy_type")
+  @@index([status], map: "idx_vdocs_status")
+  @@map("verification_documents")
+}
+
+model RestrictedMedicineRule {
+  id             String           @id @default(uuid()) @db.Char(36)
+  keyword        String           @unique @db.VarChar(140)
+  category       MedicineCategory
+  requiresRx     Boolean          @default(true) @map("requires_rx")
+  blockBroadcast Boolean          @default(false) @map("block_broadcast")
+  strictness     RuleStrictness   @default(HIGH)
+  description    String?          @db.VarChar(400)
+  isActive       Boolean          @default(true) @map("is_active")
+  updatedBy      String?          @map("updated_by") @db.Char(36)
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  updater User? @relation(fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@index([isActive, category], map: "idx_rules_active_category")
+  @@map("restricted_medicine_rules")
+}
+
+model BroadcastRequest {
+  id                 String           @id @default(uuid()) @db.Char(36)
+  userId             String           @map("user_id") @db.Char(36)
+  medicineQuery      String           @map("medicine_query") @db.VarChar(200)
+  imagePath          String?          @map("image_path") @db.VarChar(400)
+  latitude           Decimal          @db.Decimal(10, 7)
+  longitude          Decimal          @db.Decimal(10, 7)
+  radiusKm           Decimal          @default(3.00) @map("radius_km") @db.Decimal(5, 2)
+  ttlSeconds         Int              @default(180) @map("ttl_seconds") @db.UnsignedInt
+  classification     MedicineCategory @default(OTC)
+  matchedRuleKeyword String?          @map("matched_rule_keyword") @db.VarChar(140)
+  requiresRx         Boolean          @default(false) @map("requires_rx")
+  rxUploaded         Boolean          @default(false) @map("rx_uploaded")
+  status             BroadcastStatus  @default(OPEN)
+  notifiedCount      Int              @default(0) @map("notified_count") @db.UnsignedInt
+  responseCount      Int              @default(0) @map("response_count") @db.UnsignedInt
+  firstResponseMs    Int?             @map("first_response_ms") @db.UnsignedInt
+  flagReason         String?          @map("flag_reason") @db.VarChar(400)
+  expiresAt          DateTime         @map("expires_at")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  closedAt           DateTime?        @map("closed_at")
+
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  responses     BroadcastResponse[]
+  prescriptions PrescriptionUpload[]
+
+  @@index([status, expiresAt], map: "idx_broadcast_status_expires")
+  @@index([userId, createdAt], map: "idx_broadcast_user_created")
+  @@index([createdAt], map: "idx_broadcast_created_at")
+  @@index([classification, status], map: "idx_broadcast_classification")
+  @@map("broadcast_requests")
+}
+
+model BroadcastResponse {
+  id             String   @id @default(uuid()) @db.Char(36)
+  broadcastId    String   @map("broadcast_id") @db.Char(36)
+  pharmacyId     String   @map("pharmacy_id") @db.Char(36)
+  available      Boolean
+  price          Decimal? @db.Decimal(10, 2)
+  quantityNote   String?  @map("quantity_note") @db.VarChar(80)
+  pickupWindow   String?  @map("pickup_window") @db.VarChar(80)
+  rxVerifyNote   String?  @map("rx_verify_note") @db.VarChar(300)
+  distanceKm     Decimal  @map("distance_km") @db.Decimal(6, 3)
+  responseTimeMs Int      @map("response_time_ms") @db.UnsignedInt
+  compositeScore Decimal  @default(0.0000) @map("composite_score") @db.Decimal(8, 4)
+  mapsUrl        String   @map("maps_url") @db.VarChar(400)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  broadcast BroadcastRequest @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  pharmacy  Pharmacy         @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+
+  @@unique([broadcastId, pharmacyId], map: "uq_response_broadcast_pharmacy")
+  @@index([broadcastId, compositeScore(sort: Desc)], map: "idx_responses_broadcast_score")
+  @@index([pharmacyId, createdAt], map: "idx_responses_pharmacy_created")
+  @@map("broadcast_responses")
+}
+
+model PrescriptionUpload {
+  id                 String             @id @default(uuid()) @db.Char(36)
+  broadcastId        String             @map("broadcast_id") @db.Char(36)
+  userId             String             @map("user_id") @db.Char(36)
+  storagePath        String             @map("storage_path") @db.VarChar(400)
+  originalName       String             @map("original_name") @db.VarChar(200)
+  mimeType           String             @map("mime_type") @db.VarChar(80)
+  sizeBytes          Int                @map("size_bytes") @db.UnsignedInt
+  sha256Hash         String             @map("sha256_hash") @db.Char(64)
+  exifStripped       Boolean            @default(true) @map("exif_stripped")
+  status             PrescriptionStatus @default(PENDING)
+  verificationNote   String?            @map("verification_note") @db.VarChar(400)
+  verifiedByPharmacy String?            @map("verified_by_pharmacy") @db.Char(36)
+  reviewedByAdmin    String?            @map("reviewed_by_admin") @db.Char(36)
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  broadcast BroadcastRequest @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  user      User             @relation("RxOwner", fields: [userId], references: [id], onDelete: Cascade)
+  pharmacy  Pharmacy?        @relation("RxPharmacy", fields: [verifiedByPharmacy], references: [id], onDelete: SetNull)
+  admin     User?            @relation("RxAdmin", fields: [reviewedByAdmin], references: [id], onDelete: SetNull)
+
+  @@index([broadcastId], map: "idx_rx_broadcast")
+  @@index([status, createdAt], map: "idx_rx_status")
+  @@map("prescription_uploads")
+}
+
+model SystemSetting {
+  settingKey   String           @id @map("setting_key") @db.VarChar(80)
+  settingValue String           @map("setting_value") @db.VarChar(500)
+  valueType    SettingValueType @default(STRING) @map("value_type")
+  description  String?          @db.VarChar(300)
+  updatedBy    String?          @map("updated_by") @db.Char(36)
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  updater User? @relation(fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@map("system_settings")
+}
+
+model Promotion {
+  id          String    @id @default(uuid()) @db.Char(36)
+  pharmacyId  String    @map("pharmacy_id") @db.Char(36)
+  badgeLabel  String    @map("badge_label") @db.VarChar(60)
+  boostWeight Decimal   @default(1.50) @map("boost_weight") @db.Decimal(5, 2)
+  startsAt    DateTime  @default(now()) @map("starts_at")
+  endsAt      DateTime? @map("ends_at")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdBy   String?   @map("created_by") @db.Char(36)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  pharmacy Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  creator  User?    @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@index([isActive, endsAt], map: "idx_promotions_active")
+  @@index([pharmacyId], map: "idx_promotions_pharmacy")
+  @@map("promotions")
+}
+
+model AuditLog {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  actorId      String?  @map("actor_id") @db.Char(36)
+  actorRole    String   @default("SYSTEM") @map("actor_role") @db.VarChar(24)
+  actorEmail   String?  @map("actor_email") @db.VarChar(191)
+  action       String   @db.VarChar(100)
+  entityType   String   @map("entity_type") @db.VarChar(60)
+  entityId     String?  @map("entity_id") @db.VarChar(80)
+  ipAddress    String?  @map("ip_address") @db.VarChar(64)
+  metadataJson Json?    @map("metadata_json")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([action, createdAt], map: "idx_audit_action_created")
+  @@index([actorId, createdAt], map: "idx_audit_actor_created")
+  @@index([entityType, entityId], map: "idx_audit_entity")
+  @@index([createdAt], map: "idx_audit_created")
+  @@map("audit_logs")
+}

@@ -1,0 +1,72 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-slate-950 text-slate-100 font-sans min-h-screen overflow-x-hidden;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(16, 185, 129, 0.14), transparent),
+      radial-gradient(ellipse 50% 40% at 95% 20%, rgba(14, 165, 233, 0.08), transparent);
+    /* Avoid background-attachment: fixed on mobile GPUs for smooth 60fps scrolling & battery life */
+    background-attachment: scroll;
+  }
+
+  @media (min-width: 1024px) {
+    body {
+      background-attachment: fixed;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  input,
+  select,
+  textarea {
+    @apply bg-slate-900/90 border border-slate-700/80 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-400/80 transition duration-150;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-slate-700/70 rounded-full hover:bg-slate-600;
+  }
+}
+
+.card {
+  @apply bg-slate-900/75 backdrop-blur-xl border border-slate-800/90 rounded-2xl shadow-card;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 active:scale-[0.985] text-slate-950 font-bold px-4 py-2.5 text-sm shadow-glow transition duration-150 disabled:opacity-45 disabled:shadow-none disabled:cursor-not-allowed;
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-slate-800/85 hover:bg-slate-700/90 active:scale-[0.985] border border-slate-700/80 text-slate-100 font-semibold px-4 py-2 text-sm transition duration-150 disabled:opacity-45;
+}
+
+.btn-danger {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 active:scale-[0.985] border border-rose-500/35 text-rose-200 font-semibold px-3.5 py-2 text-sm transition duration-150 disabled:opacity-45;
+}
+
+.icon-chip {
+  @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700/70 bg-slate-800/80;
+}
